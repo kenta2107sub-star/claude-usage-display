@@ -54,26 +54,96 @@ else
     FAIL=$((FAIL + 1))
 fi
 
-# テスト2: メニューバー用 plist が生成されているか（rumps がある場合のみ）
-MENUBAR_PLIST="$TMP_LAUNCH_AGENTS/com.claude-usage.menubar.plist"
+# テスト2: メニューバー用・起動係用の .app バンドルと plist が生成されているか
+#          （rumps がある場合のみ）
+MENUBAR_PLIST="$TMP_LAUNCH_AGENTS/com.claude-usage.menubar2.plist"
+LAUNCHER_PLIST="$TMP_LAUNCH_AGENTS/com.claude-usage.launcher2.plist"
+MENUBAR_APP="$TMP_DIR/Applications/ClaudeUsage.app"
+LAUNCHER_APP="$TMP_DIR/Applications/ClaudeUsageLauncher.app"
+
 if python3 -c "import rumps" 2>/dev/null; then
-    if [ -f "$MENUBAR_PLIST" ]; then
-        echo "PASS: menubar plist generated"
+    if [ -f "$MENUBAR_APP/Contents/Info.plist" ] \
+        && [ -x "$MENUBAR_APP/Contents/MacOS/ClaudeUsage" ] \
+        && [ -f "$MENUBAR_APP/Contents/Resources/menubar_app.py" ]; then
+        echo "PASS: ClaudeUsage.app bundle structure is correct"
         PASS=$((PASS + 1))
     else
-        echo "FAIL: menubar plist not found at $MENUBAR_PLIST"
+        echo "FAIL: ClaudeUsage.app bundle structure is missing or incorrect"
+        FAIL=$((FAIL + 1))
+    fi
+
+    if [ -f "$LAUNCHER_APP/Contents/Info.plist" ] \
+        && [ -x "$LAUNCHER_APP/Contents/MacOS/ClaudeUsageLauncher" ] \
+        && [ -f "$LAUNCHER_APP/Contents/Resources/menubar_launcher.py" ]; then
+        echo "PASS: ClaudeUsageLauncher.app bundle structure is correct"
+        PASS=$((PASS + 1))
+    else
+        echo "FAIL: ClaudeUsageLauncher.app bundle structure is missing or incorrect"
+        FAIL=$((FAIL + 1))
+    fi
+
+    lsuielement=$(python3 -c "
+import plistlib
+with open('$MENUBAR_APP/Contents/Info.plist', 'rb') as f:
+    d = plistlib.load(f)
+print(d.get('LSUIElement'))
+" 2>/dev/null || echo "ERROR")
+    if [ "$lsuielement" = "True" ]; then
+        echo "PASS: ClaudeUsage.app Info.plist has LSUIElement=true"
+        PASS=$((PASS + 1))
+    else
+        echo "FAIL: LSUIElement is not true: $lsuielement"
+        FAIL=$((FAIL + 1))
+    fi
+
+    if [ -f "$MENUBAR_PLIST" ]; then
+        args=$(python3 -c "
+import plistlib
+with open('$MENUBAR_PLIST', 'rb') as f:
+    d = plistlib.load(f)
+print(' '.join(d.get('ProgramArguments', [])))
+")
+        if echo "$args" | grep -qF "ClaudeUsage.app/Contents/MacOS/ClaudeUsage"; then
+            echo "PASS: menubar2 plist ProgramArguments points to .app bundle"
+            PASS=$((PASS + 1))
+        else
+            echo "FAIL: menubar2 plist ProgramArguments is incorrect: $args"
+            FAIL=$((FAIL + 1))
+        fi
+    else
+        echo "FAIL: menubar2 plist not found at $MENUBAR_PLIST"
+        FAIL=$((FAIL + 1))
+    fi
+
+    if [ -f "$LAUNCHER_PLIST" ]; then
+        largs=$(python3 -c "
+import plistlib
+with open('$LAUNCHER_PLIST', 'rb') as f:
+    d = plistlib.load(f)
+print(' '.join(d.get('ProgramArguments', [])))
+")
+        if echo "$largs" | grep -qF "ClaudeUsageLauncher.app/Contents/MacOS/ClaudeUsageLauncher"; then
+            echo "PASS: launcher2 plist ProgramArguments points to .app bundle"
+            PASS=$((PASS + 1))
+        else
+            echo "FAIL: launcher2 plist ProgramArguments is incorrect: $largs"
+            FAIL=$((FAIL + 1))
+        fi
+    else
+        echo "FAIL: launcher2 plist not found at $LAUNCHER_PLIST"
         FAIL=$((FAIL + 1))
     fi
 else
-    echo "SKIP: menubar plist (rumps not installed)"
+    echo "SKIP: menubar/launcher plist and .app bundle checks (rumps not installed)"
 fi
 
-# テスト3: スクリプトが ~/.claude/ にコピーされているか
-if [ -f "$TMP_DIR/.claude/rate_limit_poller.sh" ] && [ -f "$TMP_DIR/.claude/menubar_app.py" ]; then
-    echo "PASS: scripts copied to ~/.claude/"
+# テスト3: rate_limit_poller.sh が ~/.claude/ にコピーされているか
+# （menubar_app.py・menubar_launcher.py は .app バンドル内に移動したためチェック対象外）
+if [ -f "$TMP_DIR/.claude/rate_limit_poller.sh" ]; then
+    echo "PASS: rate_limit_poller.sh copied to ~/.claude/"
     PASS=$((PASS + 1))
 else
-    echo "FAIL: scripts not copied to ~/.claude/"
+    echo "FAIL: rate_limit_poller.sh not copied to ~/.claude/"
     FAIL=$((FAIL + 1))
 fi
 

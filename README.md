@@ -42,8 +42,8 @@ bash install.sh
 `install.sh` を実行すると、以下がまとめて設定されます。
 
 - CLIステータスバーの登録（`~/.claude/settings.json`）
-- スクリプトを `~/.claude/` にコピー（LaunchAgentのTCCアクセス制限対策）
-- メニューバーアプリのログイン時自動起動（LaunchAgent）
+- ポーラー等のスクリプトを `~/.claude/` にコピー（LaunchAgentのTCCアクセス制限対策）
+- メニューバーアプリ・「▶」起動係アプリを `.app` バンドルとして `~/Applications/` に生成し、LaunchAgentに登録（Dockに表示されないメニューバー専用アプリとして動作）
 - ログイン時の初回ポーリング・15分ごとのバックグラウンドポーリング（LaunchAgent）
 
 ---
@@ -77,15 +77,19 @@ bash install.sh
 ```
 claude-usage-display/
 ├── claude_usage.sh          # CLIステータスバー用スクリプト（settings.jsonから直接参照）
-├── menubar_app.py           # macOSメニューバーアプリ（~/.claude/ にコピーして実行）
+├── menubar_app.py           # macOSメニューバーアプリ（.appバンドルに組み込んで実行）
+├── menubar_launcher.py      # 「▶」起動係アプリ（.appバンドルに組み込んで実行）
 ├── rate_limit_poller.sh     # バックグラウンドポーリング（~/.claude/ にコピーして実行）
 ├── install.sh               # セットアップスクリプト
 └── tests/                   # テスト
 ```
 
-インストール後は `~/.claude/` にも次のファイルがコピーされます。
-- `~/.claude/menubar_app.py`（メニューバーアプリ本体。LaunchAgentの参照先）
-- `~/.claude/rate_limit_poller.sh`（ポーラー本体。同じくLaunchAgentの参照先）
+インストール後は次の場所に配置されます。
+- `~/Applications/ClaudeUsage.app`（メニューバーアプリ本体。LaunchAgentの参照先）
+- `~/Applications/ClaudeUsageLauncher.app`（「▶」起動係アプリ本体。同じくLaunchAgentの参照先）
+- `~/.claude/rate_limit_poller.sh`（ポーラー本体。LaunchAgentの参照先）
+
+`.app` バンドルは未署名のため、Finderから直接ダブルクリックして開こうとすると「開発元が未確認」の警告が出ることがあります。LaunchAgent経由の起動ではこの警告は発生しません。手動で開く場合は右クリック→「開く」、または システム設定→プライバシーとセキュリティ→「このまま開く」で回避できます。
 
 ---
 
@@ -124,12 +128,17 @@ Claude Code CLIは `statusLine` スクリプト実行時に **stdin** でレー�
 
 ```bash
 # LaunchAgent を停止・削除
-launchctl bootout "gui/$(id -u)" ~/Library/LaunchAgents/com.claude-usage.menubar.plist 2>/dev/null
+launchctl bootout "gui/$(id -u)" ~/Library/LaunchAgents/com.claude-usage.menubar2.plist 2>/dev/null
+launchctl bootout "gui/$(id -u)" ~/Library/LaunchAgents/com.claude-usage.launcher2.plist 2>/dev/null
 launchctl bootout "gui/$(id -u)" ~/Library/LaunchAgents/com.claude-usage.startup-poll.plist 2>/dev/null
 launchctl bootout "gui/$(id -u)" ~/Library/LaunchAgents/com.claude-usage.rate-limit-poller.plist 2>/dev/null
-rm -f ~/Library/LaunchAgents/com.claude-usage.menubar.plist
+rm -f ~/Library/LaunchAgents/com.claude-usage.menubar2.plist
+rm -f ~/Library/LaunchAgents/com.claude-usage.launcher2.plist
 rm -f ~/Library/LaunchAgents/com.claude-usage.startup-poll.plist
 rm -f ~/Library/LaunchAgents/com.claude-usage.rate-limit-poller.plist
+
+# .app バンドルを削除
+rm -rf ~/Applications/ClaudeUsage.app ~/Applications/ClaudeUsageLauncher.app
 
 # settings.json から statusLine を削除
 python3 -c "

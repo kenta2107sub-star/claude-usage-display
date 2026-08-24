@@ -97,6 +97,10 @@ def build_detail(data, fresh):
     return " | ".join(lines)
 
 
+def _handle_sigterm(signum):
+    rumps.quit_application()
+
+
 class ClaudeUsageApp(rumps.App):
     def __init__(self):
         super().__init__("📊 ?", quit_button=None)
@@ -126,4 +130,20 @@ class ClaudeUsageApp(rumps.App):
 
 
 if __name__ == "__main__":
+    import signal
+
+    from AppKit import NSApplication, NSApplicationActivationPolicyAccessory
+    from PyObjCTools import MachSignals
+
+    # execラッパー経由で起動するとNSBundle.mainBundleが.appを指さず、
+    # Info.plistのLSUIElementが自動適用されないため明示的に設定する
+    NSApplication.sharedApplication().setActivationPolicy_(
+        NSApplicationActivationPolicyAccessory
+    )
+
+    # rumpsのイベントループはネイティブコードでブロックし続けるため、
+    # 素のsignal.signal()だとSIGTERMがタイマー発火まで届かないことがある。
+    # rumps自身がSIGINTに使っているMachSignals経由にして確実に処理する。
+    MachSignals.signal(signal.SIGTERM, _handle_sigterm)
+
     ClaudeUsageApp().run()
